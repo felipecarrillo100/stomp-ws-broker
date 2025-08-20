@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cosmic Events Dashboard</title>
+    <style>
+        body { font-family: 'Courier New', monospace; background: #0a0a0a; color: #eee; margin: 2rem; }
+        h1 { color: #ffdd00; text-shadow: 0 0 10px #ffdd00; }
+        #events { list-style: none; padding: 0; max-height: 400px; overflow-y: auto; border: 2px solid #333; margin-bottom: 1rem; background: #111; border-radius: 6px; }
+        #events li { padding: 0.5rem; border-bottom: 1px solid #222; transition: transform 0.2s; }
+        #events li:hover { transform: scale(1.05); color: #0ff; }
+        form { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        input { flex: 1; padding: 0.5rem; border-radius: 4px; border: none; }
+        button { padding: 0.5rem 1rem; border-radius: 4px; border: none; background: #ff7700; color: #000; font-weight: bold; cursor: pointer; transition: background 0.3s; }
+        button:hover { background: #ffbb33; }
+    </style>
+</head>
+<body>
+
+<h1>Cosmic Events Dashboard 🌌</h1>
+
+<ul id="events"></ul>
+
+<form id="publishForm">
+    <input type="text" id="topic" placeholder="Topic (e.g., /topic/supernova)" value="/topic/starburst" required>
+    <input type="text" id="message" placeholder="Your cosmic message..." required>
+    <button type="submit">Launch Event</button>
+</form>
+
+<!-- STOMP.js UMD bundle -->
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.1.0/bundles/stomp.umd.js"></script>
+<script>
+    const eventsList = document.getElementById('events');
+    const form = document.getElementById('publishForm');
+
+    // Connect to server
+    const ws = new WebSocket('ws://localhost:3000/stomp');
+    ws.onopen = () => console.log('[Browser WS] Connected');
+
+    const stompClient = StompJs.Stomp.over(() => ws);
+
+    stompClient.connect({}, () => {
+        console.log('[Browser STOMP] Connected');
+
+        // Subscribe to cosmic topics
+        const topics = ['/topic/starburst', '/topic/meteor-shower', '/topic/blackhole'];
+        topics.forEach(t => {
+            stompClient.subscribe(t, (msg) => {
+                const li = document.createElement('li');
+                const data = JSON.parse(msg.body);
+                li.textContent = `[${t.replace('/topic/','').toUpperCase()}] ${data.desc} ⚡ ${data.intensity}`;
+                li.style.color = data.color;
+                eventsList.prepend(li);
+            });
+        });
+    });
+
+    stompClient.onStompError = (frame) => {
+        console.error('[Browser STOMP ERROR]', frame.headers['message'], frame.body);
+    };
+
+    stompClient.debug = (msg) => console.log('[Browser STOMP DEBUG]', msg);
+
+    // Form publish
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const topic = document.getElementById('topic').value;
+        const message = document.getElementById('message').value;
+        const payload = JSON.stringify({
+            desc: message,
+            intensity: Math.floor(Math.random()*100),
+            color: '#' + Math.floor(Math.random()*16777215).toString(16)
+        });
+        stompClient.send(topic, {}, payload);
+        document.getElementById('message').value = '';
+    });
+
+    // Auto cosmic events
+    const autoTopics = ['/topic/starburst', '/topic/meteor-shower', '/topic/blackhole'];
+    setInterval(() => {
+        const topic = autoTopics[Math.floor(Math.random()*autoTopics.length)];
+        const payload = JSON.stringify({
+            desc: ['Supernova!', 'Meteor Shower', 'Wormhole', 'Gamma Ray Burst'][Math.floor(Math.random()*4)],
+            intensity: Math.floor(Math.random()*100),
+            color: '#' + Math.floor(Math.random()*16777215).toString(16)
+        });
+        stompClient.send(topic, {}, payload);
+    }, 3000);
+</script>
+
+</body>
+</html>
